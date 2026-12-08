@@ -730,55 +730,90 @@ func get_vizier_moves(piece_position: Vector2) -> Array:
 # Checking if a king is attacked
 # ---------------------------------------------------------------------
 func is_in_check(king_pos: Vector2) -> bool:
-	var directions = [
-		Vector2(0,1), Vector2(0,-1), Vector2(1,0), Vector2(-1,0),
-		Vector2(1,1), Vector2(1,-1), Vector2(-1,1), Vector2(-1,-1)
-	]
+	var enemy_sign = -1 if white else 1
+	var orth_dirs = [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]
+	var diag_dirs = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
+	var directions = orth_dirs + diag_dirs
+
 	var pawn_direction = 1 if white else -1
 	var pawn_attacks = [
-		king_pos + Vector2(pawn_direction,1),
-		king_pos + Vector2(pawn_direction,-1)
+		king_pos + Vector2(pawn_direction, 1),
+		king_pos + Vector2(pawn_direction, -1)
 	]
 	# Pawn
 	for pa in pawn_attacks:
-		if is_valid_position(pa):
-			if (white and board[pa.x][pa.y] == -1) or (not white and board[pa.x][pa.y] == 1):
-				return true
+		if is_valid_position(pa) and board[pa.x][pa.y] == enemy_sign * 1:
+			return true
 
 	# King adjacent
 	for dir in directions:
 		var pos = king_pos + dir
-		if is_valid_position(pos):
-			if (white and board[pos.x][pos.y] == -6) or (not white and board[pos.x][pos.y] == 6):
-				return true
+		if is_valid_position(pos) and board[pos.x][pos.y] == enemy_sign * 6:
+			return true
 
-	# Rook/Queen lines
+	# Orthogonal and diagonal lines (Rook, Bishop, Queen, Vizier, General, War Engine, Elephant, Picket)
 	for dir in directions:
 		var pos = king_pos + dir
+		var steps = 1
 		while is_valid_position(pos):
 			if not is_empty(pos):
 				var piece = board[pos.x][pos.y]
-				if (dir.x == 0 or dir.y == 0):
-					# Rook or Queen
-					if (white and piece in [-4, -5]) or (not white and piece in [4, 5]):
+				if dir.x == 0 or dir.y == 0:
+					# Rook or Queen at any distance, Vizier at 1 square, War Engine at 2 squares (unblocked)
+					if piece == enemy_sign * 4 or piece == enemy_sign * 5:
+						return true
+					if steps == 1 and piece == enemy_sign * 13:
+						return true
+					if steps == 2 and piece == enemy_sign * 9:
 						return true
 				else:
-					# Bishop or Queen
-					if (white and piece in [-3, -5]) or (not white and piece in [3, 5]):
+					# Bishop or Queen at any distance, General at 1 square, Elephant at 2 squares (unblocked), Picket at >= 2 squares
+					if piece == enemy_sign * 3 or piece == enemy_sign * 5:
+						return true
+					if steps == 1 and piece == enemy_sign * 12:
+						return true
+					if steps == 2 and piece == enemy_sign * 7:
+						return true
+					if steps >= 2 and piece == enemy_sign * 10:
 						return true
 				break
+			steps += 1
 			pos += dir
 
-	# Knight positions
+	# Knight leaps
 	var knight_directions = [
-		Vector2(2,1),  Vector2(2,-1),  Vector2(1,2),  Vector2(1,-2),
-		Vector2(-2,1), Vector2(-2,-1), Vector2(-1,2), Vector2(-1,-2)
+		Vector2(2, 1),  Vector2(2, -1),  Vector2(1, 2),  Vector2(1, -2),
+		Vector2(-2, 1), Vector2(-2, -1), Vector2(-1, 2), Vector2(-1, -2)
 	]
 	for nd in knight_directions:
 		var pos = king_pos + nd
-		if is_valid_position(pos):
-			if (white and board[pos.x][pos.y] == -2) or (not white and board[pos.x][pos.y] == 2):
-				return true
+		if is_valid_position(pos) and board[pos.x][pos.y] == enemy_sign * 2:
+			return true
+
+	# Camel leaps (3, 1)
+	var camel_directions = [
+		Vector2(3, 1),  Vector2(3, -1),  Vector2(-3, 1),  Vector2(-3, -1),
+		Vector2(1, 3),  Vector2(1, -3),  Vector2(-1, 3),  Vector2(-1, -3)
+	]
+	for cd in camel_directions:
+		var pos = king_pos + cd
+		if is_valid_position(pos) and board[pos.x][pos.y] == enemy_sign * 8:
+			return true
+
+	# Giraffe: 1 diagonal step to an empty square, then >= 3 unobstructed orthogonal steps
+	for od in orth_dirs:
+		var pos = king_pos + od
+		var steps = 1
+		while is_valid_position(pos):
+			if not is_empty(pos):
+				break
+			if steps >= 3:
+				for d in diag_dirs:
+					var giraffe_pos = pos + d
+					if is_valid_position(giraffe_pos) and board[giraffe_pos.x][giraffe_pos.y] == enemy_sign * 11:
+						return true
+			steps += 1
+			pos += od
 
 	return false
 
