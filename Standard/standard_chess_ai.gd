@@ -85,14 +85,26 @@ func set_control(ctrl: Node) -> void:
 func apply_move(board: Array, move: Dictionary):
 	var origin = move.origin
 	var dest = move.destination
+	var moved = board[origin.x][origin.y]
 	var captured = board[dest.x][dest.y]
-	board[dest.x][dest.y] = board[origin.x][origin.y]
+	var rights = null
+	if control != null:
+		rights = control.snapshot_castling_rights()
+	board[dest.x][dest.y] = moved
 	board[origin.x][origin.y] = 0
-	return captured
+	if control != null:
+		control.shift_castling_rook(board, origin, dest)
+		control.update_castling_rights(origin, dest, moved, captured)
+	return {"captured": captured, "rights": rights}
 
-func revert_move(board: Array, move: Dictionary, captured):
+func revert_move(board: Array, move: Dictionary, undo_state):
 	var origin = move.origin
 	var dest = move.destination
+	var captured = undo_state["captured"] if undo_state is Dictionary else undo_state
+	if control != null:
+		control.undo_castling_rook(board, origin, dest)
+		if undo_state is Dictionary and undo_state["rights"] != null:
+			control.restore_castling_rights(undo_state["rights"])
 	board[origin.x][origin.y] = board[dest.x][dest.y]
 	board[dest.x][dest.y] = captured
 
